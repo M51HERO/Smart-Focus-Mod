@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SmartLock" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#7FD3DC</item>
+        <item name="colorOnPrimary">#00363B</item>
+        <item name="colorPrimaryContainer">#004F56</item>
+        <item name="colorOnPrimaryContainer">#BCEBF1</item>
+        <item name="colorSecondaryContainer">#334B4E</item>
+        <item name="colorOnSecondaryContainer">#CFE6E9</item>
+    </style>
+</resources>
