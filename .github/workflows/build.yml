@@ -1,0 +1,267 @@
+name: Build SmartLock APK
+
+# Every push to main (and a manual run) does, in this order:
+#   1. builds the debug APK and uploads it (for testing on the phone),
+#   2. runs the unit tests (a failing test fails the run; nothing is skipped),
+#   3. only if the tests passed AND the signing secrets exist: builds, verifies and uploads the signed release APK.
+# The run summary shows the test numbers, the APK details and the signing-certificate fingerprint, and on failure
+# the reason (Kotlin errors / Gradle's explanation) with the full reports attached as an artifact.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: SmartLock-phase3
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+
+      - name: Set up Gradle 8.13
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.13'
+          cache-provider: basic
+
+      # Uses the wrapper committed to the repository when it is complete; otherwise generates one and offers it as the
+      # 'gradle-wrapper-files' artifact so it can be committed once. Either way the wrapper JAR is checked against
+      # the checksum Gradle publishes for 8.13, so a tampered wrapper is refused.
+      - name: Prepare Gradle wrapper
+        id: wrapper
+        run: |
+          if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            echo "Using the Gradle wrapper committed to the repository."
+            echo "committed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No complete Gradle wrapper in the repository: generating one. Download the 'gradle-wrapper-files' artifact and commit it (see README)."
+            gradle wrapper --gradle-version 8.13 --gradle-distribution-sha256-sum 20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78
+            echo "committed=false" >> "$GITHUB_OUTPUT"
+          fi
+          chmod +x gradlew
+          if ! echo "81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -; then
+            echo "::error::gradle-wrapper.jar does not match the official Gradle 8.13 checksum. Delete gradle/wrapper/gradle-wrapper.jar from the repository (the workflow regenerates it) or update the checksum if you changed the Gradle version on purpose."
+            exit 1
+          fi
+          ./gradlew --version
+
+      # Validates the secrets early (bad password or alias fails here with a clear message, not deep inside Gradle).
+      - name: Prepare release signing key
+        id: signing
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$RELEASE_KEYSTORE_B64" ] && [ -n "$RELEASE_KEYSTORE_PASSWORD" ] && [ -n "$RELEASE_KEY_ALIAS" ] && [ -n "$RELEASE_KEY_PASSWORD" ]; then
+            KEYSTORE="$RUNNER_TEMP/smartlock-release.jks"
+            if ! printf '%s' "$RELEASE_KEYSTORE_B64" | base64 -d > "$KEYSTORE"; then
+              echo "::error::RELEASE_KEYSTORE_B64 is not valid base64. Paste the whole value again, with no spaces or line breaks added."
+              exit 1
+            fi
+            chmod 600 "$KEYSTORE"
+            if ! keytool -list -keystore "$KEYSTORE" -storepass "$RELEASE_KEYSTORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS" > /dev/null; then
+              echo "::error::The release keystore cannot be opened with RELEASE_KEYSTORE_PASSWORD / RELEASE_KEY_ALIAS. Check the secrets."
+              exit 1
+            fi
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "keystore=$KEYSTORE" >> "$GITHUB_OUTPUT"
+            echo "Release signing secrets found and valid."
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "keystore=" >> "$GITHUB_OUTPUT"
+            echo "::notice::Release signing secrets are not set: the debug APK is built with a generated key and the release build is skipped."
+          fi
+
+      - name: Build debug APK
+        env:
+          SMARTLOCK_KEYSTORE_FILE: ${{ steps.signing.outputs.keystore }}
+          SMARTLOCK_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          SMARTLOCK_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          SMARTLOCK_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: ./gradlew assembleDebug --stacktrace --console=plain 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+
+      - name: Verify and rename debug APK
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -f "$APK"
+          mkdir -p dist
+          cp "$APK" dist/SmartLock-debug.apk
+          ls -lh dist/SmartLock-debug.apk
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: SmartLock-debug-apk
+          path: SmartLock-phase3/dist/SmartLock-debug.apk
+          if-no-files-found: error
+
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace --console=plain 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+
+      # Reached only when the tests passed (a failed step stops the steps below that have no 'always()').
+      - name: Build release APK (signed)
+        if: steps.signing.outputs.available == 'true'
+        env:
+          SMARTLOCK_KEYSTORE_FILE: ${{ steps.signing.outputs.keystore }}
+          SMARTLOCK_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          SMARTLOCK_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          SMARTLOCK_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --stacktrace --console=plain 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+
+      - name: Verify signature and rename release APK
+        if: steps.signing.outputs.available == 'true'
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          if [ ! -f "$APK" ]; then
+            echo "::error::app-release.apk was not produced. An unsigned release APK is never published."
+            ls -l app/build/outputs/apk/release/ || true
+            exit 1
+          fi
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs "$APK"
+          mkdir -p dist
+          cp "$APK" dist/SmartLock-release.apk
+          ls -lh dist/SmartLock-release.apk
+
+      - name: Upload release APK
+        if: steps.signing.outputs.available == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: SmartLock-release-apk
+          path: SmartLock-phase3/dist/SmartLock-release.apk
+          if-no-files-found: error
+
+      - name: Upload generated Gradle wrapper files
+        if: always() && steps.wrapper.outputs.committed == 'false'
+        uses: actions/upload-artifact@v7
+        with:
+          name: gradle-wrapper-files
+          path: |
+            SmartLock-phase3/gradlew
+            SmartLock-phase3/gradlew.bat
+            SmartLock-phase3/gradle/wrapper/gradle-wrapper.jar
+            SmartLock-phase3/gradle/wrapper/gradle-wrapper.properties
+          if-no-files-found: warn
+
+      # Numbers and details in the run summary (never fails the run).
+      - name: Write run summary
+        if: always()
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          import glob, hashlib, os, re, subprocess, xml.etree.ElementTree as ET
+          out = []
+          out.append("## نتيجة التشغيل")
+
+          # --- unit tests ---
+          total = fail = err = skip = 0
+          failed = []
+          files = glob.glob("app/build/test-results/test*UnitTest/*.xml")
+          for f in files:
+              root = ET.parse(f).getroot()
+              total += int(root.get("tests", 0)); fail += int(root.get("failures", 0))
+              err += int(root.get("errors", 0)); skip += int(root.get("skipped", 0))
+              for case in root.iter("testcase"):
+                  bad = case.find("failure") if case.find("failure") is not None else case.find("error")
+                  if bad is not None:
+                      first = (bad.get("message") or "").strip().splitlines()[:1]
+                      failed.append(f'{case.get("classname")}.{case.get("name")}: {first[0] if first else ""}')
+          if files:
+              passed = total - fail - err - skip
+              out.append(f"### اختبارات الوحدة\n**{passed} نجح** من {total} (فشل: {fail}، أخطاء: {err}، متجاهَل: {skip}) في {len(files)} ملف.")
+              if failed:
+                  out.append("الاختبارات الفاشلة:\n```\n" + "\n".join(failed[:30]) + "\n```")
+          else:
+              out.append("### اختبارات الوحدة\nلم تُشغَّل (لا توجد نتائج): توقف التشغيل قبل خطوة الاختبارات.")
+
+          # --- APKs ---
+          tools = {}
+          for name in ("aapt2", "apksigner"):
+              found = subprocess.run(["bash", "-c", f'find "$ANDROID_HOME/build-tools" -name {name} -type f | sort -V | tail -1'],
+                                     capture_output=True, text=True).stdout.strip()
+              tools[name] = found
+          for apk in sorted(glob.glob("dist/*.apk")):
+              size = os.path.getsize(apk) / (1024 * 1024)
+              sha = hashlib.sha256(open(apk, "rb").read()).hexdigest()
+              out.append(f"### {os.path.basename(apk)}\nالحجم: {size:.1f} ميغابايت  \nSHA-256 للملف: `{sha}`")
+              if tools["aapt2"]:
+                  badging = subprocess.run([tools["aapt2"], "dump", "badging", apk], capture_output=True, text=True).stdout
+                  m = re.search(r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']*)'", badging)
+                  if m:
+                      out.append(f"الحزمة: `{m.group(1)}` · versionCode: **{m.group(2)}** · versionName: **{m.group(3)}**")
+              if tools["apksigner"]:
+                  certs = subprocess.run([tools["apksigner"], "verify", "--print-certs", apk], capture_output=True, text=True).stdout
+                  m = re.search(r"Signer #1 certificate SHA-256 digest: ([0-9a-f]+)", certs)
+                  if m:
+                      out.append(f"بصمة شهادة التوقيع (SHA-256): `{m.group(1)}`  \n(إذا طابقت بصمة تشغيل سابق فيمكن تثبيت هذه النسخة فوق السابقة)")
+          if not glob.glob("dist/*.apk"):
+              out.append("### ملفات APK\nلم يُنتَج أي ملف في هذا التشغيل.")
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write("\n\n".join(out) + "\n")
+          PY
+
+      # Why it failed, in plain view at the top of the run page.
+      - name: Explain the failure
+        if: failure()
+        continue-on-error: true
+        run: |
+          LOG="$RUNNER_TEMP/build.log"
+          [ -f "$LOG" ] || { echo "فشل التشغيل قبل بدء Gradle: افتح الخطوة الحمراء في السجل." >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+          {
+            echo "## ❌ سبب الفشل"
+            if grep -qE '^e: ' "$LOG"; then
+              echo "### أخطاء ترجمة Kotlin"
+              echo '```'
+              grep -E '^e: ' "$LOG" | head -20
+              echo '```'
+            fi
+            if grep -q 'What went wrong' "$LOG"; then
+              echo "### ما قاله Gradle"
+              echo '```'
+              awk '/^\* What went wrong:/{f=1;next} /^\* Try:/{f=0} f' "$LOG" | head -40
+              echo '```'
+            fi
+            echo "التقارير الكاملة وسجل البناء في الـ Artifact باسم build-reports."
+          } >> "$GITHUB_STEP_SUMMARY"
+          FIRST=$(grep -m1 -E '^e: ' "$LOG" || true)
+          if [ -n "$FIRST" ]; then echo "::error::$FIRST"; fi
+
+      - name: Upload reports and build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-reports
+          path: |
+            SmartLock-phase3/app/build/reports/
+            SmartLock-phase3/app/build/test-results/
+            ${{ runner.temp }}/build.log
+          if-no-files-found: ignore
