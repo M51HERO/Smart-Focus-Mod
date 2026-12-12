@@ -46,6 +46,8 @@ public sealed class TaskService(ITaskRepository repository, TimeProvider? timePr
         ValidateParent(proposed.ParentId, proposed.Id, proposed.IsRequired, proposed.IsCompleted);
 
         var children = repository.GetTasks().Where(x => x.ParentId == proposed.Id).ToArray();
+        if (proposed.ParentId.HasValue && children.Length > 0)
+            throw new InvalidOperationException("A task with subtasks cannot be moved under another task.");
         if (proposed.IsRequired && proposed.IsCompleted && children.Any(x => x.IsRequired && !x.IsCompleted))
             throw new InvalidOperationException("Complete every required subtask before completing this required task.");
 

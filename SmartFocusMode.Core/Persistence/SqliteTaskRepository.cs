@@ -352,5 +352,5 @@ public sealed class SqliteTaskRepository : ITaskRepository
     private static object DbValue(Guid? value) => value.HasValue ? value.Value.ToString("D") : DBNull.Value;
     private static object DbValue(DateTimeOffset? value) => value.HasValue ? FormatDate(value.Value) : DBNull.Value;
     private static string FormatDate(DateTimeOffset value) => value.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
-    private static DateTimeOffset ParseDate(string value) => DateTimeOffset.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+    private static DateTimeOffset ParseDate(string value) => DateTimeOffset.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.None);
 }

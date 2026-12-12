@@ -1,3 +1,4 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SmartFocusMode.Core.Models;
 using SmartFocusMode.Core.Persistence;
 using SmartFocusMode.Core.Services;
@@ -162,4 +163,37 @@ public sealed class TaskServiceTests
         Assert.AreEqual(0, dashboard.RequiredRemaining);
         Assert.AreEqual(0, dashboard.HighPriorityOpen);
     }
+
+    [TestMethod]
+    public void ParentWithChildren_CannotBeMovedUnderAnotherParent()
+    {
+        var firstParent = _service.CreateTask("First parent");
+        var secondParent = _service.CreateTask("Second parent");
+        _service.CreateTask("Existing child", parentId: firstParent.Id);
+
+        Assert.ThrowsException<InvalidOperationException>(() =>
+            _service.UpdateTask(firstParent with { ParentId = secondParent.Id }));
+    }
+
+    [TestMethod]
+    public void CategoryNames_AreUniqueIgnoringCase()
+    {
+        _service.CreateCategory("Work", "#176B63");
+        Assert.ThrowsException<Microsoft.Data.Sqlite.SqliteException>(() =>
+            _service.CreateCategory("work", "#245C80"));
+    }
+
+    [TestMethod]
+    public void StoredDates_RoundTripAsUtcOffsets()
+    {
+        var task = _service.CreateTask("Round trip");
+        var reopenedRepository = new SqliteTaskRepository(Path.Combine(_directory, "tasks.db"));
+        reopenedRepository.Initialize();
+
+        var stored = reopenedRepository.GetTask(task.Id);
+
+        Assert.IsNotNull(stored);
+        Assert.AreEqual(task.CreatedAt.UtcTicks, stored.CreatedAt.UtcTicks);
+    }
+
 }

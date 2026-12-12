@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows;
 using System.Windows.Interop;
 using Forms = System.Windows.Forms;
 using SmartFocusMode.Core.Models;
@@ -71,13 +70,21 @@ public partial class MainWindow : Window
 
     private void Filter_Changed(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
-        if (IsLoaded) RefreshTasks();
+        if (IsLoaded && !_refreshingFilters) RefreshTasks();
     }
 
     private void ClearFilters_Click(object sender, RoutedEventArgs e)
     {
-        TxtSearch.Clear();
-        CmbPriority.SelectedIndex = CmbRequirement.SelectedIndex = CmbStatus.SelectedIndex = CmbCategory.SelectedIndex = 0;
+        _refreshingFilters = true;
+        try
+        {
+            TxtSearch.Clear();
+            CmbPriority.SelectedIndex = CmbRequirement.SelectedIndex = CmbStatus.SelectedIndex = CmbCategory.SelectedIndex = 0;
+        }
+        finally
+        {
+            _refreshingFilters = false;
+        }
         RefreshTasks();
     }
 
@@ -206,14 +213,14 @@ public partial class MainWindow : Window
 
     private void OpenQuickAdd()
     {
-        var dialog = new QuickAddWindow(_service) { Owner = this };
+        var dialog = new QuickAddWindow(_service);
         dialog.ShowDialog();
         RefreshTasks();
     }
 
     private void OpenFloatingWindow()
     {
-        var window = new FloatingTasksWindow(_service) { Owner = this };
+        var window = new FloatingTasksWindow(_service);
         window.Show();
     }
 
