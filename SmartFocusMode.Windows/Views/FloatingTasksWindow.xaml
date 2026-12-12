@@ -1,0 +1,22 @@
+<Window x:Class="SmartFocusMode.Windows.Views.FloatingTasksWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="المهام المطلوبة" Width="390" Height="470" MinWidth="320" MinHeight="300"
+        WindowStartupLocation="CenterOwner" Topmost="True"
+        Background="{StaticResource AppBackground}" Foreground="{StaticResource PrimaryTextBrush}"
+        FlowDirection="RightToLeft">
+    <DockPanel Margin="14">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="المهام المطلوبة المتبقية" FontSize="18" FontWeight="Bold"/>
+            <TextBlock Text="عرض سريع — التعديل يتم من اللوحة الرئيسية"
+                       Foreground="{StaticResource MutedTextBrush}" Margin="0,4,0,10"/>
+        </StackPanel>
+        <DataGrid x:Name="TasksGrid" IsReadOnly="True" AutoGenerateColumns="False">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="المهمة" Binding="{Binding Title}" Width="*"/>
+                <DataGridTextColumn Header="الأولوية" Binding="{Binding Priority}" Width="90"/>
+            </DataGrid.Columns>
+        </DataGrid>
+        <Button DockPanel.Dock="Bottom" Content="تحديث" Click="Refresh_Click" Margin="0,10,0,0"/>
+    </DockPanel>
+</Window>
