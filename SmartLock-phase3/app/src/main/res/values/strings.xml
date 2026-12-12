@@ -2,31 +2,31 @@
 <resources>
     <string name="app_name">القفل الذكي</string>
     <string name="settings_title">الإعدادات</string>
-
+    <string name="appearance_title">مظهر التطبيق</string>
+    <string name="appearance_system">حسب إعدادات النظام</string>
+    <string name="appearance_light">فاتح</string>
+    <string name="appearance_dark">داكن</string>
+    <string name="appearance_current">المظهر: %1$s</string>
     <string name="protection_on">الحماية مفعّلة</string>
     <string name="protection_off">الحماية متوقفة</string>
     <string name="face_label">الوجه</string>
     <string name="face_not_registered">غير مسجّل</string>
     <string name="start_time_label">وقت بداية الحماية</string>
     <string name="end_time_label">وقت نهاية الحماية</string>
-
     <string name="register_face">تسجيل الوجه</string>
     <string name="enable_protection">تفعيل الحماية</string>
     <string name="disable_protection">إيقاف الحماية</string>
     <string name="open_settings">الإعدادات</string>
-
     <string name="phase1_note_title">نسخة أولية</string>
     <string name="phase1_note_body">الأزرار هنا تحفظ الإعدادات على هذا الهاتف فقط. تسجيل الوجه واختبار التعرّف وصلاحية القفل متاحة للتجربة. القفل التلقائي عند اكتشاف وجهك لم يُربط بعد (المرحلة 4)، لذلك لا يُقفل الهاتف إلا بزر «جرّب القفل الآن» في الإعدادات.</string>
-
     <string name="change">تغيير</string>
     <string name="pick_start_time">اختر وقت بداية الحماية</string>
     <string name="pick_end_time">اختر وقت نهاية الحماية</string>
     <string name="error_same_time">وقت البداية يجب أن يختلف عن وقت النهاية.</string>
     <string name="settings_storage_note">تُحفظ الإعدادات على هذا الهاتف فقط ولا تُرسل إلى أي خادم.</string>
-    <!-- Phase 2A: camera + face detection check -->
     <string name="face_check_title">فحص الكاميرا والوجه</string>
     <string name="face_check_button">فحص الكاميرا والوجه</string>
-        <string name="camera_permission_title">نحتاج إذن الكاميرا</string>
+    <string name="camera_permission_title">نحتاج إذن الكاميرا</string>
     <string name="camera_permission_reason">تُستخدم الكاميرا الأمامية لاكتشاف وجهك على هذا الهاتف فقط. لا تُحفظ أي صور ولا يُرسل شيء إلى الإنترنت.</string>
     <string name="grant_camera_permission">السماح باستخدام الكاميرا</string>
     <string name="open_app_settings">فتح إعدادات التطبيق</string>
@@ -45,8 +45,6 @@
     <string name="guidance_not_centered">وسّط وجهك في الإطار.</string>
     <string name="guidance_not_frontal">انظر مباشرة إلى الكاميرا دون إمالة الرأس.</string>
     <string name="guidance_good">الوجه واضح وجاهز ✓</string>
-
-    <!-- Phase 2B: face registration + recognition test -->
     <string name="face_registered">مسجّل</string>
     <string name="register_face_button">تسجيل الوجه واختبار التعرّف</string>
     <string name="register_face_hint">يسجّل بصمة وجهك على هذا الهاتف ويختبر المطابقة. لا يُقفل الهاتف تلقائياً بعد.</string>
@@ -96,8 +94,6 @@
     <string name="threshold_slider_description">حد المطابقة</string>
     <string name="threshold_hint">الافتراضي 0.600 ضُبط تجريبياً على وجه المالك (القيمة المرجعية 0.363 طابقت شخصاً يشبهه). راقب قيم التشابه واضبطه إن لزم.</string>
     <string name="rec_privacy">لا تُحفظ صور. تُحفظ فقط بصمة رقمية مشفّرة على هذا الهاتف ولا تُرسل إلى أي مكان.</string>
-
-    <!-- Phase 3: protection time + device admin (screen lock) -->
     <string name="admin_status_label">صلاحية القفل</string>
     <string name="admin_status_active">ممنوحة</string>
     <string name="admin_status_inactive">غير ممنوحة</string>
@@ -123,8 +119,6 @@
     <string name="admin_denied_settings">لم تُمنح الصلاحية.</string>
     <string name="enable_needs_admin_title">الحماية تحتاج صلاحية قفل الشاشة</string>
     <string name="continue_button">متابعة</string>
-
-    <!-- Phase 4: automatic lock (foreground service, notification, status line) -->
     <string name="protection_channel_name">حماية القفل الذكي</string>
     <string name="protection_notif_title">القفل الذكي: الحماية مفعّلة</string>
     <string name="protection_notif_starting">جارٍ التشغيل…</string>
@@ -149,8 +143,6 @@
     <string name="enable_camera_message">تستعمل الكاميرا الأمامية لتتعرّف على وجهك أنت فقط. كل التحليل يتم على الهاتف ولا تُحفظ صور ولا تُرسل. تعمل الكاميرا فقط داخل فترة الحماية والشاشة مفتوحة، ويظهر طوال ذلك إشعار دائم فيه زر «إيقاف الحماية».</string>
     <string name="enable_camera_denied">لم يُمنح إذن الكاميرا، لذلك لم تُفعَّل الحماية. يمكنك منحه من إعدادات الهاتف.</string>
     <string name="protection_limits_hint">عند اكتشاف وجهك داخل فترة الحماية تُقفل الشاشة، وبعد فتحها بيدك تمهلك الحماية 20 ثانية قبل أن تعمل من جديد. تتوقف الحماية بعد إعادة تشغيل الهاتف أو إغلاق النظام للتطبيق حتى تفتح التطبيق مرة أخرى.</string>
-
-    <!-- Phase 5: clear messages instead of silent failures, and the battery explanation -->
     <string name="protection_problem_processing">تعذّرت معالجة صور الكاميرا مراراً، فالحماية لا تعمل الآن. جرّب إيقافها ثم تفعيلها من جديد.</string>
     <string name="protection_on_blocked">الحماية مفعّلة لكنها لا تعمل الآن</string>
     <string name="monitor_problem">لا تعمل (انظر الرسالة)</string>

@@ -20,6 +20,7 @@ import com.smartlock.app.admin.LockResult
 import com.smartlock.app.admin.ScreenLocker
 import com.smartlock.app.databinding.FragmentSettingsBinding
 import com.smartlock.app.protection.ProtectionService
+import com.smartlock.app.settings.AppearanceSettings
 import com.smartlock.app.settings.SettingsRepository
 import com.smartlock.app.settings.isValidWindow
 import com.smartlock.app.util.formatMinutes
@@ -44,6 +45,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         _binding = FragmentSettingsBinding.bind(view)
 
+        binding.btnAppearance.setOnClickListener { showAppearancePicker() }
         binding.btnChangeStart.setOnClickListener {
             showPicker(TAG_START, repository.load().startMinutes, R.string.pick_start_time)
         }
@@ -58,20 +60,20 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         binding.btnRemoveAdmin.setOnClickListener { confirmRemoveAdmin() }
         binding.btnBatterySettings.setOnClickListener { openBatterySettings() }
 
-        // After rotation the framework restores an open picker but not its listener: re-attach it.
         reattachPicker(TAG_START)
         reattachPicker(TAG_END)
         render()
         renderAdmin()
         renderBattery()
+        renderAppearance()
     }
 
     override fun onResume() {
         super.onResume()
-        // The permission can also be removed from the phone's own settings while this screen is in the background.
         if (_binding != null) {
             renderAdmin()
-            renderBattery() // the user may have just changed it in the system screen
+            renderBattery()
+            renderAppearance()
         }
     }
 
@@ -84,6 +86,27 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         val settings = repository.load()
         binding.tvStartValue.text = formatMinutes(settings.startMinutes)
         binding.tvEndValue.text = formatMinutes(settings.endMinutes)
+    }
+
+    private fun renderAppearance() {
+        binding.btnAppearance.text = getString(
+            R.string.appearance_current,
+            getString(AppearanceSettings.current(requireContext()).labelRes)
+        )
+    }
+
+    private fun showAppearancePicker() {
+        val modes = AppearanceSettings.Mode.entries
+        val labels = modes.map { getString(it.labelRes) }.toTypedArray()
+        val selected = modes.indexOf(AppearanceSettings.current(requireContext())).coerceAtLeast(0)
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.appearance_title)
+            .setSingleChoiceItems(labels, selected) { dialog, which ->
+                AppearanceSettings.save(requireContext(), modes[which])
+                dialog.dismiss()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun renderAdmin() {
@@ -128,7 +151,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             .setPositiveButton(R.string.admin_test_confirm) { _, _ ->
                 if (_binding == null) return@setPositiveButton
                 when (screenLocker.lockNow()) {
-                    LockResult.LOCKED -> Unit // the screen locks; the user unlocks it the usual way
+                    LockResult.LOCKED -> Unit
                     LockResult.ADMIN_NOT_ACTIVE -> {
                         renderAdmin()
                         Snackbar.make(binding.root, R.string.admin_not_active_error, Snackbar.LENGTH_LONG).show()

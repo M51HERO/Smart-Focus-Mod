@@ -5,6 +5,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.commit
 import com.smartlock.app.R
 import com.smartlock.app.databinding.ActivityMainBinding
+import com.smartlock.app.settings.AppearanceSettings
 import com.smartlock.app.ui.facecheck.FaceCheckFragment
 import com.smartlock.app.ui.home.HomeFragment
 import com.smartlock.app.ui.recognition.RecognitionFragment
@@ -16,6 +17,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppearanceSettings.apply(this)
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
