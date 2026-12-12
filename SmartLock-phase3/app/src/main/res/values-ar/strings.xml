@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">القفل الذكي</string>
+    <string name="app_name">سمارت فوكس</string>
     <string name="settings_title">الإعدادات</string>
     <string name="appearance_title">مظهر التطبيق</string>
     <string name="appearance_system">حسب إعدادات النظام</string>
