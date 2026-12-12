@@ -1,17 +1,21 @@
 package com.smartlock.app.ui
 
 import android.os.Bundle
+import android.view.Menu
+import android.view.MenuItem
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.commit
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.smartlock.app.R
 import com.smartlock.app.databinding.ActivityMainBinding
 import com.smartlock.app.settings.AppearanceSettings
+import com.smartlock.app.settings.LanguageSettings
 import com.smartlock.app.ui.facecheck.FaceCheckFragment
 import com.smartlock.app.ui.home.HomeFragment
 import com.smartlock.app.ui.recognition.RecognitionFragment
 import com.smartlock.app.ui.settings.SettingsFragment
 
-/** Single-activity host: Home is the root screen; Settings, the face check and the recognition test are pushed on top of it. */
+/** Single-activity host: Home is the root screen; other screens are pushed on top of it. */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
@@ -53,6 +57,33 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menu.add(Menu.NONE, MENU_LANGUAGE, Menu.NONE, R.string.language_menu)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == MENU_LANGUAGE) {
+            showLanguagePicker()
+            return true
+        }
+        return super.onOptionsItemSelected(item)
+    }
+
+    private fun showLanguagePicker() {
+        val languages = LanguageSettings.Language.entries
+        val labels = languages.map { getString(it.labelRes) }.toTypedArray()
+        val selected = languages.indexOf(LanguageSettings.current()).coerceAtLeast(0)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.language_title)
+            .setSingleChoiceItems(labels, selected) { dialog, which ->
+                LanguageSettings.save(languages[which])
+                dialog.dismiss()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
     override fun onSupportNavigateUp(): Boolean {
         supportFragmentManager.popBackStack()
         return true
@@ -74,6 +105,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private companion object {
+        const val MENU_LANGUAGE = 1001
         const val BACK_SETTINGS = "settings"
         const val BACK_FACE_CHECK = "face_check"
         const val BACK_RECOGNITION = "recognition"
