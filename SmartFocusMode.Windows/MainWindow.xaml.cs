@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows;
 using System.Windows.Interop;
 using Forms = System.Windows.Forms;
 using SmartFocusMode.Core.Models;
@@ -24,6 +25,7 @@ public partial class MainWindow : Window
     private bool _hotkeyRegistered;
     private bool _exitRequested;
     private bool _initializing;
+    private bool _refreshingFilters;
 
     public MainWindow()
     {
@@ -48,13 +50,23 @@ public partial class MainWindow : Window
     private void RefreshTasks()
     {
         var categoryId = CmbCategory.SelectedValue is Guid id ? id : (Guid?)null;
-        _viewModel.Refresh(TxtSearch.Text, CmbPriority.SelectedIndex,
-            CmbRequirement.SelectedIndex, CmbStatus.SelectedIndex, categoryId);
+        _refreshingFilters = true;
+        try
+        {
+            _viewModel.Refresh(TxtSearch.Text, CmbPriority.SelectedIndex,
+                CmbRequirement.SelectedIndex, CmbStatus.SelectedIndex, categoryId);
+            if (categoryId.HasValue) CmbCategory.SelectedValue = categoryId.Value;
+            else CmbCategory.SelectedIndex = 0;
+        }
+        finally
+        {
+            _refreshingFilters = false;
+        }
     }
 
     private void Filter_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        if (IsLoaded) RefreshTasks();
+        if (IsLoaded && !_refreshingFilters) RefreshTasks();
     }
 
     private void Filter_Changed(object sender, System.Windows.Controls.TextChangedEventArgs e)
@@ -244,7 +256,11 @@ public partial class MainWindow : Window
     private void ExitApplication()
     {
         _exitRequested = true;
-        _hotkeyRegistered = false;
+        if (_hotkeyRegistered)
+        {
+            UnregisterHotKey(new WindowInteropHelper(this).Handle, HotkeyId);
+            _hotkeyRegistered = false;
+        }
         _trayIcon.Visible = false;
         _trayIcon.Dispose();
         _source?.RemoveHook(WindowProc);
